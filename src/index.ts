@@ -9,7 +9,8 @@ export { createAzureEngine, mapCancellation } from "./azure-engine.js";
 export { loadConfig, redactSecret, resolveCredentials } from "./config.js";
 export type { EngineRequest, EngineResult, SpeechEngine } from "./engine.js";
 export { TtsError, type TtsErrorCode, type TtsErrorOptions } from "./errors.js";
-export { detectLanguage, planSegments, type Segment } from "./languages.js";
+export { detectLanguage, planSegments, type Segment, splitSentences } from "./languages.js";
+export { commandExists, findPlayer, playFile } from "./playback.js";
 export {
   buildSsml,
   escapeSsml,
@@ -17,6 +18,14 @@ export {
   normalizeRate,
 } from "./ssml.js";
 export { boundariesToSrt } from "./subtitles.js";
+export {
+  chunkText,
+  createTts,
+  resolveVoicePlan,
+  type Tts,
+  type VoicePlanEntry,
+  withRetry,
+} from "./synth.js";
 export type {
   AudioFormatName,
   LanguageCode,

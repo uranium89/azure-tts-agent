@@ -53,9 +53,9 @@ export function buildSsml(opts: {
   text: string;
   voice: string;
   locale: string;
-  style?: string;
-  rate?: string | number;
-  pitch?: string;
+  style?: string | undefined;
+  rate?: string | number | undefined;
+  pitch?: string | undefined;
 }): string {
   if (opts.style !== undefined && (opts.style.includes('"') || opts.style.includes("<"))) {
     throw new TtsError("INVALID_INPUT", `Invalid style "${opts.style}".`);

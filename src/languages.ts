@@ -11,7 +11,7 @@ export function detectLanguage(text: string): LanguageCode {
   return VIETNAMESE_CHARACTERS.test(text) ? "vi" : "en";
 }
 
-function splitSentences(text: string): string[] {
+export function splitSentences(text: string): string[] {
   if (typeof Intl.Segmenter === "function") {
     const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
     return [...segmenter.segment(text)].map((part) => part.segment);
