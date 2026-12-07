@@ -23,6 +23,14 @@ npm install azure-tts-agent       # library
 npm install -g azure-tts-agent    # CLI and MCP bins on PATH
 ```
 
+The package is not published to npm yet. Install from GitHub instead:
+
+```bash
+npm install -g github:uranium89/azure-tts-agent
+```
+
+The `prepare` script builds `dist/` during a git install.
+
 Set the credentials:
 
 ```bash
