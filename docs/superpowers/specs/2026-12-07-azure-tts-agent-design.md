@@ -73,7 +73,7 @@ Success looks like:
 **A. Single npm package, three entrypoints (chosen).** `src/index.ts` for the
 library, `src/cli.ts` and `src/mcp.ts` as bins, built by tsup into `dist/`.
 One version, one install, one test suite. The MCP server can be launched with
-`npx -y azure-tts-agent mcp` or the dedicated `azure-tts-mcp` bin.
+`npx -y -p azure-tts-agent azure-tts mcp` or the dedicated `azure-tts-mcp` bin.
 
 **B. Monorepo with `core`, `cli`, and `mcp` packages.** Cleaner publish
 boundaries, but three package manifests, version sync, and workspace installs
@@ -334,7 +334,7 @@ Client config (Claude Code / Cursor / Codex style):
   "mcpServers": {
     "azure-tts": {
       "command": "npx",
-      "args": ["-y", "azure-tts-agent", "mcp"],
+      "args": ["-y", "-p", "azure-tts-agent", "azure-tts-mcp"],
       "env": { "AZURE_SPEECH_KEY": "…", "AZURE_SPEECH_REGION": "southeastasia" }
     }
   }

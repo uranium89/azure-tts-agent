@@ -2,6 +2,24 @@
   "name": "azure-tts-agent",
   "version": "0.1.0",
   "description": "Azure text-to-speech for AI agents: library, CLI, and MCP server with Vietnamese and English support.",
+  "keywords": [
+    "azure",
+    "text-to-speech",
+    "tts",
+    "mcp",
+    "cli",
+    "vietnamese",
+    "speech"
+  ],
+  "author": "uranium89",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uranium89/azure-tts-agent.git"
+  },
+  "homepage": "https://github.com/uranium89/azure-tts-agent#readme",
+  "bugs": {
+    "url": "https://github.com/uranium89/azure-tts-agent/issues"
+  },
   "license": "MIT",
   "type": "module",
   "engines": {

@@ -45,7 +45,7 @@ English:
 azure-tts say --voice en-US-AvaNeural "Hello, this is a test."
 ```
 
-Each command writes an MP3 under `AZURE_TTS_OUTPUT_DIR`, or under
+By default, each command writes an MP3 under `AZURE_TTS_OUTPUT_DIR`, or under
 `<os.tmpdir()>/azure-tts` when the variable is unset, and prints the file path.
 Add `--json` for the machine-readable envelope:
 
@@ -108,7 +108,7 @@ Options shared by `say` and `file`:
 | `--voice-vi <name>` | Vietnamese voice for mixed text |
 | `--voice-en <name>` | English voice for mixed text |
 | `--lang <vi\|en>` | force a language |
-| `-o, --out <file>` | output path, absolute or under the output directory |
+| `-o, --out <file>` | output path, relative to the current directory or absolute |
 | `--format <mp3\|mp3-hq\|wav>` | audio format, default `mp3` |
 | `--style <style>` | Azure speaking style |
 | `--rate <rate>` | `0.9`, `+10%`, `slow`, or `fast` |

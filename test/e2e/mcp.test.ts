@@ -1,3 +1,5 @@
+import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -34,6 +36,26 @@ async function withClient(fn: (client: Client) => Promise<void>): Promise<void> 
     await fn(client);
   } finally {
     await client.close();
+  }
+}
+
+async function withSymlinkedBin(fn: (client: Client) => Promise<void>): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), "azure-tts-bin-"));
+  const link = join(dir, "azure-tts-mcp");
+  await symlink(join(root, "dist", "mcp.js"), link);
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [link],
+    env: childEnv(),
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "azure-tts-test", version: "0.0.0" });
+  try {
+    await client.connect(transport);
+    await fn(client);
+  } finally {
+    await client.close();
+    await rm(dir, { recursive: true, force: true });
   }
 }
 
@@ -93,6 +115,23 @@ describe("azure-tts MCP server", () => {
       });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toContain("NO_CREDENTIALS");
+    });
+  });
+
+  it("returns NO_CREDENTIALS when live voice listing is forced", async () => {
+    await withClient(async (client) => {
+      const result = await client.callTool({
+        name: "tts_list_voices",
+        arguments: { live: true },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("NO_CREDENTIALS");
+    });
+  });
+
+  it("starts when invoked through a symlinked bin", async () => {
+    await withSymlinkedBin(async (client) => {
+      expect(client.getServerVersion()?.name).toBe("azure-tts");
     });
   });
 

@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadConfig, redactSecret, resolveCredentials } from "../../src/config.js";
 import { TtsError } from "../../src/errors.js";
@@ -31,6 +32,12 @@ describe("loadConfig", () => {
 
   it("freezes the resulting config", () => {
     expect(Object.isFrozen(loadConfig({}))).toBe(true);
+  });
+
+  it("normalizes a relative output directory", () => {
+    const config = loadConfig({ AZURE_TTS_OUTPUT_DIR: "relative-out" });
+    expect(isAbsolute(config.outputDir)).toBe(true);
+    expect(config.outputDir.endsWith("relative-out")).toBe(true);
   });
 });
 

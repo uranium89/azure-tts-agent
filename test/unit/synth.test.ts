@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { EngineRequest, SpeechEngine } from "../../src/engine.js";
 import { TtsError } from "../../src/errors.js";
@@ -154,6 +154,15 @@ describe("resolveVoicePlan", () => {
   it("requires a voice element in SSML", () => {
     expect(() => resolveVoicePlan({ ssml: "<speak>xin</speak>" })).toThrowError(TtsError);
   });
+
+  it("rejects a voice pair with swapped languages", () => {
+    expect(() =>
+      resolveVoicePlan({
+        text: "hi",
+        voices: { vi: "en-US-AvaNeural", en: "vi-VN-HoaiMyNeural" },
+      }),
+    ).toThrowError(TtsError);
+  });
 });
 
 describe("createTts.synthesize", () => {
@@ -202,6 +211,37 @@ describe("createTts.synthesize", () => {
     });
     await expect(stat(outFile)).resolves.toBeTruthy();
     expect(result.filePath).toBe(outFile);
+  });
+
+  it("resolves a relative outFile from the current directory", async () => {
+    const dir = await tempDir();
+    const tts = makeTts(dir, new FakeEngine());
+    const name = `azure-tts-relative-${process.pid}-${Date.now()}.mp3`;
+    const result = await tts.synthesize({
+      text: "hi",
+      voice: "en-US-AvaNeural",
+      outFile: name,
+    });
+    expect(result.filePath).toBe(resolve(name));
+    await rm(resolve(name), { force: true });
+  });
+
+  it("rejects multiple text sources", async () => {
+    const dir = await tempDir();
+    const tts = makeTts(dir, new FakeEngine());
+    expect(
+      await failureCode(
+        tts.synthesize({ text: "hi", textFile: "ignored.txt", voice: "en-US-AvaNeural" }),
+      ),
+    ).toBe("INVALID_INPUT");
+    expect(
+      await failureCode(
+        tts.synthesize({
+          text: "hi",
+          ssml: '<speak><voice name="en-US-AvaNeural">hi</voice></speak>',
+        }),
+      ),
+    ).toBe("INVALID_INPUT");
   });
 
   it("writes SSML through without rebuilding it", async () => {

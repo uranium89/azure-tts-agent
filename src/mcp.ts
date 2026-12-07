@@ -1,10 +1,10 @@
+import { realpathSync } from "node:fs";
 import {
   createServer as createHttpServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -20,11 +20,41 @@ export function createServer(): McpServer {
   return server;
 }
 
+const MAX_BODY_BYTES = 1024 * 1024;
+
+class BodyTooLargeError extends Error {}
+
 function readBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    let size = 0;
+    let done = false;
+
+    const fail = (error: unknown): void => {
+      if (done) {
+        return;
+      }
+      done = true;
+      reject(error);
+    };
+
+    req.on("data", (chunk: Buffer) => {
+      if (done) {
+        return;
+      }
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        fail(new BodyTooLargeError("Request body exceeds 1 MB."));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on("end", () => {
+      if (done) {
+        return;
+      }
+      done = true;
       const text = Buffer.concat(chunks).toString("utf8").trim();
       if (!text) {
         resolveBody(undefined);
@@ -36,7 +66,7 @@ function readBody(req: IncomingMessage): Promise<unknown> {
         reject(error);
       }
     });
-    req.on("error", reject);
+    req.on("error", fail);
   });
 }
 
@@ -56,7 +86,11 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Pro
   let body: unknown;
   try {
     body = await readBody(req);
-  } catch {
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      sendJson(res, 413, { error: error.message });
+      return;
+    }
     sendJson(res, 400, { error: "Request body must be valid JSON." });
     return;
   }
@@ -113,7 +147,18 @@ export async function startMcpServer(
 
 function isMainModule(): boolean {
   const entry = process.argv[1];
-  return entry ? pathToFileURL(resolve(entry)).href === import.meta.url : false;
+  if (!entry) {
+    return false;
+  }
+  try {
+    const invoked = realpathSync(entry);
+    const self = realpathSync(fileURLToPath(import.meta.url));
+    return process.platform === "win32"
+      ? invoked.toLowerCase() === self.toLowerCase()
+      : invoked === self;
+  } catch {
+    return false;
+  }
 }
 
 if (isMainModule()) {

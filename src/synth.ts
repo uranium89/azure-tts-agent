@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { concatAudio, estimateDurationMs, FORMATS, parseFormat } from "./audio.js";
 import { createAzureEngine } from "./azure-engine.js";
 import { loadConfig, resolveCredentials } from "./config.js";
@@ -94,6 +94,12 @@ export function resolveVoicePlan(opts: SynthesizeOptions): VoicePlanEntry[] {
     const en = pair.en.trim();
     if (!vi || !en) {
       throw new TtsError("INVALID_INPUT", "voices must include both vi and en.");
+    }
+    if (languageOfVoice(vi) !== "vi") {
+      throw new TtsError("INVALID_INPUT", `voices.vi must be a Vietnamese voice, got "${vi}".`);
+    }
+    if (languageOfVoice(en) !== "en") {
+      throw new TtsError("INVALID_INPUT", `voices.en must be an English voice, got "${en}".`);
     }
     const planFor = (language: "vi" | "en"): string => (language === "vi" ? vi : en);
     return planSegments(text, opts.language).map((segment) => {
@@ -237,7 +243,7 @@ function outputPathFor(
   voice: string,
 ): string {
   if (opts.outFile) {
-    return isAbsolute(opts.outFile) ? opts.outFile : resolve(config.outputDir, opts.outFile);
+    return resolve(opts.outFile);
   }
   const safeVoice = voice.replace(/[^A-Za-z0-9]/g, "-");
   return join(config.outputDir, `${Date.now()}-${safeVoice}.${FORMATS[format].extension}`);
@@ -265,6 +271,16 @@ export function createTts(overrides: Partial<TtsConfig> = {}, engine?: SpeechEng
   };
 
   async function synthesize(opts: SynthesizeOptions): Promise<SynthesizeResult> {
+    const hasText = opts.text !== undefined && opts.text.trim() !== "";
+    const sources =
+      Number(hasText) + Number(opts.textFile !== undefined) + Number(opts.ssml !== undefined);
+    if (sources > 1) {
+      throw new TtsError("INVALID_INPUT", "Pass exactly one of text, textFile, or ssml.");
+    }
+    if (sources === 0) {
+      throw new TtsError("INVALID_INPUT", "Text is required. Pass text, textFile, or ssml.");
+    }
+
     const preview = resolveVoicePlan({ ...opts, text: opts.text ?? "" });
     const format = parseFormat(opts.format ?? config.format);
 

@@ -1,5 +1,5 @@
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseFormat } from "./audio.js";
 import { TtsError } from "./errors.js";
 import type { TtsConfig } from "./types.js";
@@ -41,8 +41,9 @@ export function loadConfig(
   const key = clean(overrides.key) ?? clean(env.AZURE_SPEECH_KEY);
   const region = clean(overrides.region) ?? clean(env.AZURE_SPEECH_REGION);
   const endpoint = validateEndpoint(clean(overrides.endpoint) ?? clean(env.AZURE_SPEECH_ENDPOINT));
-  const outputDir =
-    clean(overrides.outputDir) ?? clean(env.AZURE_TTS_OUTPUT_DIR) ?? join(tmpdir(), "azure-tts");
+  const outputDir = resolve(
+    clean(overrides.outputDir) ?? clean(env.AZURE_TTS_OUTPUT_DIR) ?? join(tmpdir(), "azure-tts"),
+  );
   const format = parseFormat(overrides.format ?? clean(env.AZURE_TTS_FORMAT));
   const timeoutMs = overrides.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxCharsPerRequest = overrides.maxCharsPerRequest ?? DEFAULT_MAX_CHARS;

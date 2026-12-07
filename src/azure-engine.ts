@@ -188,11 +188,28 @@ function durationFrom(boundaries: WordBoundary[], audio: Buffer, format: AudioFo
   return last ? last.offsetMs + last.durationMs : estimateDurationMs(audio, format);
 }
 
+const GENDER_NAMES: Record<number, string> = {
+  0: "Unknown",
+  1: "Female",
+  2: "Male",
+  3: "Neutral",
+};
+
+function genderName(gender: string | number | undefined): string {
+  if (typeof gender === "string") {
+    return gender || "Unknown";
+  }
+  if (typeof gender === "number") {
+    return GENDER_NAMES[gender] ?? "Unknown";
+  }
+  return "Unknown";
+}
+
 function toVoiceInfo(voice: AzureVoice): VoiceInfo {
   const info: VoiceInfo = {
     name: voice.shortName ?? "",
     locale: voice.locale ?? "",
-    gender: typeof voice.gender === "string" ? voice.gender : "Unknown",
+    gender: genderName(voice.gender),
     source: "live",
   };
   if (voice.styleList && voice.styleList.length > 0) {

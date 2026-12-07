@@ -216,12 +216,16 @@ export function registerTools(server: McpServer): void {
           filter.gender = args.gender;
         }
 
-        if (credentialsPresent() && args.live !== false) {
+        if (args.live === true || credentialsPresent()) {
           try {
             const result = await createTts().listVoices(filter);
             return jsonContent({ source: "live", voices: result.voices });
           } catch (error) {
-            if (!(error instanceof TtsError) || error.code !== "NO_CREDENTIALS") {
+            if (
+              args.live === true ||
+              !(error instanceof TtsError) ||
+              error.code !== "NO_CREDENTIALS"
+            ) {
               throw error;
             }
           }

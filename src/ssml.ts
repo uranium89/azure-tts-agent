@@ -4,6 +4,16 @@ const RATE_PERCENT = /^[+-]?\d+(\.\d+)?%$/;
 const RATE_KEYWORD = /^(x-slow|slow|medium|fast|x-fast|default)$/;
 const PITCH_VALUE = /^[+-]?\d+(\.\d+)?(Hz|st|%)$/;
 const PITCH_KEYWORD = /^(x-low|low|medium|high|x-high|default)$/;
+const VOICE_NAME = /^[A-Za-z0-9:._-]+$/;
+const LOCALE_NAME = /^[A-Za-z0-9-]+$/;
+const STYLE_NAME = /^[A-Za-z0-9:_-]+$/;
+
+function assertAttribute(kind: string, value: string, pattern: RegExp): string {
+  if (!pattern.test(value)) {
+    throw new TtsError("INVALID_INPUT", `Invalid ${kind} "${value}".`);
+  }
+  return value;
+}
 
 export function escapeSsml(text: string): string {
   return text
@@ -57,9 +67,10 @@ export function buildSsml(opts: {
   rate?: string | number | undefined;
   pitch?: string | undefined;
 }): string {
-  if (opts.style !== undefined && (opts.style.includes('"') || opts.style.includes("<"))) {
-    throw new TtsError("INVALID_INPUT", `Invalid style "${opts.style}".`);
-  }
+  const voice = assertAttribute("voice", opts.voice, VOICE_NAME);
+  const locale = assertAttribute("locale", opts.locale, LOCALE_NAME);
+  const style =
+    opts.style === undefined ? undefined : assertAttribute("style", opts.style, STYLE_NAME);
 
   let inner = escapeSsml(opts.text);
 
@@ -76,12 +87,12 @@ export function buildSsml(opts: {
     inner = `<prosody ${prosody.join(" ")}>${inner}</prosody>`;
   }
   if (opts.style) {
-    inner = `<mstts:express-as style="${opts.style}">${inner}</mstts:express-as>`;
+    inner = `<mstts:express-as style="${style}">${inner}</mstts:express-as>`;
   }
 
   return (
     '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" ' +
     'xmlns:mstts="https://www.w3.org/2001/mstts" ' +
-    `xml:lang="${opts.locale}"><voice name="${opts.voice}">${inner}</voice></speak>`
+    `xml:lang="${locale}"><voice name="${voice}">${inner}</voice></speak>`
   );
 }

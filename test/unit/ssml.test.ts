@@ -85,4 +85,14 @@ describe("buildSsml", () => {
       }),
     ).toThrowError(TtsError);
   });
+
+  it("rejects attribute injection in the voice name", () => {
+    expect(() =>
+      buildSsml({
+        text: "hello",
+        voice: 'vi-VN-"><script>',
+        locale: "vi-VN",
+      }),
+    ).toThrowError(TtsError);
+  });
 });

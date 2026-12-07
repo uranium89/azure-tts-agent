@@ -14,7 +14,7 @@ import { TtsError } from "../../src/errors.js";
 interface FakeVoice {
   shortName: string;
   locale: string;
-  gender: string;
+  gender: string | number;
   styleList?: string[];
 }
 
@@ -189,6 +189,16 @@ describe("createAzureEngine.listVoices", () => {
       },
     ]);
     expect(FakeSynthesizer.instances[0]?.closed).toBe(true);
+  });
+
+  it("maps numeric SDK genders", async () => {
+    FakeSynthesizer.voices = [
+      { shortName: "vi-VN-NamMinhNeural", locale: "vi-VN", gender: 2 },
+      { shortName: "vi-VN-HoaiMyNeural", locale: "vi-VN", gender: 1 },
+    ];
+    const engine = createAzureEngine({ key: "secret", region: "southeastasia" }, sdk);
+    const voices = await engine.listVoices();
+    expect(voices.map((voice) => voice.gender)).toEqual(["Male", "Female"]);
   });
 });
 
