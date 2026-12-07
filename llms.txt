@@ -1,0 +1,35 @@
+# azure-tts-agent
+
+azure-tts-agent is a TypeScript library, CLI, and MCP server for Azure text to
+speech. Every synthesis names a voice explicitly. It supports Vietnamese,
+English, and mixed text through a `voices: { vi, en }` pair, chunks long text at
+sentence boundaries, concatenates MP3 and WAV safely, and writes word-timed SRT
+subtitles. Credentials come from `AZURE_SPEECH_KEY` plus `AZURE_SPEECH_REGION` or
+a full `AZURE_SPEECH_ENDPOINT` URL.
+
+## CLI
+
+- `azure-tts say [text...]` synthesizes text, `-`, or piped stdin.
+- `azure-tts file <input.txt>` synthesizes a file.
+- `azure-tts voices` lists curated or live voices.
+- `azure-tts batch <manifest.jsonl>` runs one JSON item per line.
+- `azure-tts doctor` checks credentials and configuration.
+- `azure-tts mcp` runs the MCP server over stdio, or HTTP with `--http`.
+
+## MCP tools
+
+- `tts_speak`
+- `tts_synthesize`
+- `tts_list_voices`
+- `tts_synthesize_ssml`
+- `tts_batch`
+- `tts_doctor`
+
+## Voices
+
+- `vi-VN-HoaiMyNeural` (female)
+- `vi-VN-NamMinhNeural` (male)
+- `en-US-AvaNeural` (female)
+- `en-US-AndrewNeural` (male)
+- `en-US-JennyNeural` (female)
+- `en-US-GuyNeural` (male)
