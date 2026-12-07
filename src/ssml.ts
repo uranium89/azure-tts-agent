@@ -36,6 +36,11 @@ export function normalizeRate(rate?: string | number): string | undefined {
     return `${percent >= 0 ? "+" : ""}${percent}%`;
   }
   const value = rate.trim();
+  if (/^\d+(\.\d+)?$/.test(value)) {
+    const multiplier = Number(value);
+    const percent = Math.round((multiplier - 1) * 100);
+    return `${percent >= 0 ? "+" : ""}${percent}%`;
+  }
   if (RATE_PERCENT.test(value) || RATE_KEYWORD.test(value)) {
     return value;
   }

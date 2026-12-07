@@ -42,6 +42,7 @@ class FakeSpeechConfig implements AzureSpeechConfig {
 class FakeSynthesizer implements AzureSynthesizer {
   static instances: FakeSynthesizer[] = [];
   static cancelPlan: AzureCancellationEvent | undefined;
+  static rejectPlan: string | undefined;
   static voices: FakeVoice[] = [];
   static audio = Buffer.from("audio");
 
@@ -60,8 +61,11 @@ class FakeSynthesizer implements AzureSynthesizer {
     FakeSynthesizer.instances.push(this);
   }
 
-  speakSsmlAsync(ssml: string): void {
+  speakSsmlAsync(ssml: string): undefined | Promise<{ audioData?: Buffer }> {
     this.ssml = ssml;
+    if (FakeSynthesizer.rejectPlan) {
+      return Promise.reject(new Error(FakeSynthesizer.rejectPlan));
+    }
     this.wordBoundary?.({}, { text: "xin", audioOffset: 10_000_000, duration: 5_000_000 });
     const plan = FakeSynthesizer.cancelPlan;
     if (plan) {
@@ -109,6 +113,7 @@ async function failure(promise: Promise<unknown>): Promise<TtsError> {
 beforeEach(() => {
   FakeSynthesizer.instances = [];
   FakeSynthesizer.cancelPlan = undefined;
+  FakeSynthesizer.rejectPlan = undefined;
   FakeSynthesizer.voices = [];
   FakeSynthesizer.audio = Buffer.from("audio");
 });
@@ -123,6 +128,15 @@ describe("createAzureEngine.synthesize", () => {
     expect(result.durationMs).toBe(1500);
     expect(FakeSynthesizer.instances[0]?.ssml).toBe(request.ssml);
     expect(FakeSynthesizer.instances[0]?.closed).toBe(true);
+  });
+
+  it("maps an async start rejection to SYNTH_FAILED and redacts the key", async () => {
+    FakeSynthesizer.rejectPlan = "start failed for secret";
+    const engine = createAzureEngine({ key: "secret", region: "southeastasia" }, sdk);
+    const error = await failure(engine.synthesize(request));
+    expect(error.code).toBe("SYNTH_FAILED");
+    expect(error.message).toContain("[redacted]");
+    expect(error.message).not.toContain("secret");
   });
 
   it("sets the SDK output format for wav", async () => {

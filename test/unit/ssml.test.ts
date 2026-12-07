@@ -21,6 +21,11 @@ describe("normalizeRate", () => {
     expect(normalizeRate("fast")).toBe("fast");
   });
 
+  it("converts numeric strings to signed percentages", () => {
+    expect(normalizeRate("0.9")).toBe("-10%");
+    expect(normalizeRate("1.1")).toBe("+10%");
+  });
+
   it("returns undefined when unset", () => {
     expect(normalizeRate()).toBeUndefined();
   });

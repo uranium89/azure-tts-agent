@@ -24,6 +24,10 @@ export interface AzureSynthesisEvent {
   result: { audioData: Buffer | ArrayBuffer | Uint8Array };
 }
 
+export interface AzureSynthesisResultLike {
+  audioData?: Buffer | ArrayBuffer | Uint8Array;
+}
+
 export interface AzureCancellationEvent {
   reason?: string | number;
   errorCode?: number;
@@ -37,7 +41,7 @@ export interface AzureSynthesizer {
   synthesisCompleted?: ((sender: unknown, event: AzureSynthesisEvent) => void) | undefined;
   canceled?: ((sender: unknown, event: AzureCancellationEvent) => void) | undefined;
   SynthesisCanceled?: ((sender: unknown, event: AzureCancellationEvent) => void) | undefined;
-  speakSsmlAsync(ssml: string): void;
+  speakSsmlAsync(ssml: string): undefined | Promise<AzureSynthesisResultLike>;
   getVoicesAsync(): Promise<{ voices: AzureVoice[] }>;
   close(): void;
 }
@@ -188,6 +192,14 @@ function durationFrom(boundaries: WordBoundary[], audio: Buffer, format: AudioFo
   return last ? last.offsetMs + last.durationMs : estimateDurationMs(audio, format);
 }
 
+function startError(error: unknown, key: string): TtsError {
+  if (error instanceof TtsError) {
+    return error;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return new TtsError("SYNTH_FAILED", `Azure synthesis failed: ${redactSecret(message, key)}`);
+}
+
 const GENDER_NAMES: Record<number, string> = {
   0: "Unknown",
   1: "Female",
@@ -319,17 +331,29 @@ export function createAzureEngine(creds: AzureCredentials, sdk?: AzureSdk): Spee
         synthesizer.canceled = canceled;
         synthesizer.SynthesisCanceled = canceled;
 
-        try {
-          synthesizer.speakSsmlAsync(request.ssml);
-        } catch (error) {
-          settle(() => {
-            reject(
-              new TtsError(
-                "SYNTH_FAILED",
-                `Azure synthesis failed to start: ${redactSecret(String(error), creds.key)}`,
-              ),
-            );
-          });
+        const started = (() => {
+          try {
+            return synthesizer.speakSsmlAsync(request.ssml);
+          } catch (error) {
+            settle(() => {
+              reject(startError(error, creds.key));
+            });
+            return undefined;
+          }
+        })();
+
+        if (started && typeof started.then === "function") {
+          void started
+            .then((result) => {
+              if (result?.audioData) {
+                completed(undefined, { result: { audioData: result.audioData } });
+              }
+            })
+            .catch((error: unknown) => {
+              settle(() => {
+                reject(startError(error, creds.key));
+              });
+            });
         }
       });
     },
