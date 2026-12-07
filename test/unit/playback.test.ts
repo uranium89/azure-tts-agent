@@ -27,7 +27,9 @@ describe("findPlayer", () => {
   });
 
   it("uses PowerShell on win32", () => {
-    expect(findPlayer("win32", existsOnly("powershell"))?.command).toBe("powershell");
+    const player = findPlayer("win32", existsOnly("powershell"));
+    expect(player?.command).toBe("powershell");
+    expect(player?.args.join(" ")).toContain("Start-Process");
   });
 
   it("returns null when no player exists", () => {

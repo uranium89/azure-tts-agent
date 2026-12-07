@@ -38,7 +38,7 @@ export function findPlayer(
     return exists("powershell")
       ? {
           command: "powershell",
-          args: ["-NoProfile", "-Command", "(New-Object Media.SoundPlayer '{file}').PlaySync()"],
+          args: ["-NoProfile", "-Command", "Start-Process -FilePath '{file}' -Wait"],
         }
       : null;
   }
