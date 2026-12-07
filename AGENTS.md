@@ -10,7 +10,7 @@ npm run build
 ```
 
 The build uses tsup and writes `dist/index.js`, `dist/index.cjs`,
-`dist/index.d.ts`, `dist/cli.js`, and `dist/mcp.js`.
+`dist/index.d.ts`, `dist/cli.js`, `dist/mcp.js`, and `dist/mcp-bin.js`.
 
 ## Test
 

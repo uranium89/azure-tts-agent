@@ -331,9 +331,8 @@ export function createTts(overrides: Partial<TtsConfig> = {}, engine?: SpeechEng
           });
         }
         const last = result.boundaries.at(-1);
-        elapsedMs += last
-          ? last.offsetMs + last.durationMs
-          : estimateDurationMs(result.audio, format);
+        const boundaryEnd = last ? last.offsetMs + last.durationMs : 0;
+        elapsedMs += Math.max(estimateDurationMs(result.audio, format), boundaryEnd);
       }
     }
 

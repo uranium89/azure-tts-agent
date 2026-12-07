@@ -402,7 +402,7 @@ Run: `npx vitest run test/unit/synth.test.ts test/unit/playback.test.ts`
 - Validate the voice plan first.
 - Read `textFile` with `readFile`; map failures to `TtsError("IO", …)`.
 - For SSML, require `<voice name="…">`; derive locale with `voiceLocale`.
-- For each planned segment, chunk, then for each chunk build SSML, call the engine with retry, accumulate audio and boundaries offset by the running duration. Running duration is the last boundary's end, or `estimateDurationMs` when boundaries are empty.
+- For each planned segment, chunk, then for each chunk build SSML, call the engine with retry, accumulate audio and boundaries offset by the running duration. Running duration is the larger of the last boundary's end and `estimateDurationMs` for the chunk audio, so trailing silence advances the next chunk correctly. Use the estimate alone when boundaries are empty.
 - Concatenate with `concatAudio`.
 - Build SRT when requested.
 - Resolve the output path: `opts.outFile` absolute or under `outputDir`; default `<outputDir>/<epoch>-<safeVoice>.<ext>` where `safeVoice` replaces non-alphanumerics with `-`.

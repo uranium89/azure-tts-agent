@@ -17,7 +17,7 @@ class FakeEngine implements SpeechEngine {
   async synthesize(request: EngineRequest) {
     this.requests.push(request);
     return {
-      audio: Buffer.alloc(1000, 1),
+      audio: Buffer.alloc(6000, 1),
       boundaries: this.boundaries.map((boundary) => ({ ...boundary })),
       durationMs: 1000,
     };
@@ -181,6 +181,24 @@ describe("createTts.synthesize", () => {
     expect(result.durationMs).toBe(2000);
     expect(result.voices).toEqual(["vi-VN-HoaiMyNeural", "en-US-AvaNeural"]);
     expect(result.languages).toEqual(["vi", "en"]);
+  });
+
+  it("advances by the chunk audio duration, not the last word", async () => {
+    const dir = await tempDir();
+    const engine = new FakeEngine();
+    engine.boundaries = [
+      { text: "a", offsetMs: 0, durationMs: 250 },
+      { text: "b", offsetMs: 250, durationMs: 250 },
+    ];
+    const tts = createTts({ outputDir: dir, format: "mp3", maxCharsPerRequest: 5 }, engine);
+    const result = await tts.synthesize({
+      text: "aaaa. bbbb.",
+      voice: "en-US-AvaNeural",
+      outFile: join(dir, "offset.mp3"),
+    });
+    expect(engine.requests).toHaveLength(2);
+    expect(result.boundaries.map((boundary) => boundary.offsetMs)).toEqual([0, 250, 1000, 1250]);
+    expect(result.durationMs).toBe(2000);
   });
 
   it("writes a sibling SRT and returns its text", async () => {

@@ -31,6 +31,17 @@ describe("boundariesToSrt", () => {
     expect(textLines).toHaveLength(2);
   });
 
+  it("keeps punctuation attached to the preceding word", () => {
+    const srt = boundariesToSrt([
+      word("Xin", 0, 100),
+      word("chào", 100, 100),
+      word(",", 200, 50),
+      word("hôm", 250, 100),
+    ]);
+    expect(srt).toContain("Xin chào, hôm");
+    expect(srt).not.toContain("chào ,");
+  });
+
   it("returns an empty string with no boundaries", () => {
     expect(boundariesToSrt([])).toBe("");
   });

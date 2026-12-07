@@ -26,8 +26,11 @@ function wrapWords(words: string[], width: number): string[] {
   for (const word of words) {
     if (!line) {
       line = word;
-    } else if (line.length + 1 + word.length <= width) {
-      line += ` ${word}`;
+      continue;
+    }
+    const separator = /^[.,!?;:…%)\]}'"]/.test(word) ? "" : " ";
+    if (line.length + separator.length + word.length <= width) {
+      line += `${separator}${word}`;
     } else {
       lines.push(line);
       line = word;

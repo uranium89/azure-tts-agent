@@ -241,8 +241,10 @@ Only used when `voices` supplies both languages.
 | `mp3-hq` | `audio-24khz-96kbitrate-mono-mp3` | `audio/mpeg` | buffer |
 | `wav` | `riff-24khz-16bit-mono-pcm` | `audio/wav` | header rewrite |
 
-Duration comes from the last boundary; when boundaries are absent, MP3 is
-estimated from bitrate and WAV from data length.
+Duration is the larger of the last boundary end and the audio-length estimate,
+so trailing silence still advances the timeline for the next chunk. When
+boundaries are absent, only the estimate is used. MP3 is estimated from bitrate
+and WAV from data length.
 
 ## Library API
 
@@ -305,8 +307,9 @@ curated catalog with `"source": "static"`. `--live` forces the network call.
 ## MCP server
 
 Transport: stdio by default. `--http` serves Streamable HTTP at `/mcp`
-(stateless, localhost by default). Server `instructions` list the curated
-voices and explain `voices` for mixed text.
+(stateless, localhost by default, DNS-rebinding protection on loopback; a
+non-loopback host requires `AZURE_TTS_HTTP_TOKEN`). Server `instructions` list
+the curated voices and explain `voices` for mixed text.
 
 | Tool | Purpose | Key inputs | Returns |
 | --- | --- | --- | --- |
