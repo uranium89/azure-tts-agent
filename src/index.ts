@@ -8,6 +8,13 @@ export {
 export { loadConfig, redactSecret, resolveCredentials } from "./config.js";
 export { TtsError, type TtsErrorCode, type TtsErrorOptions } from "./errors.js";
 export { detectLanguage, planSegments, type Segment } from "./languages.js";
+export {
+  buildSsml,
+  escapeSsml,
+  normalizePitch,
+  normalizeRate,
+} from "./ssml.js";
+export { boundariesToSrt } from "./subtitles.js";
 export type {
   AudioFormatName,
   LanguageCode,
