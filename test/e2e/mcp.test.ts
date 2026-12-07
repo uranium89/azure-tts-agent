@@ -1,0 +1,106 @@
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { describe, expect, it } from "vitest";
+
+const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+
+function childEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) {
+      env[key] = value;
+    }
+  }
+  env.AZURE_SPEECH_KEY = "";
+  env.AZURE_SPEECH_REGION = "";
+  env.AZURE_SPEECH_ENDPOINT = "";
+  env.AZURE_TTS_OUTPUT_DIR = "";
+  env.AZURE_TTS_FORMAT = "";
+  return env;
+}
+
+async function withClient(fn: (client: Client) => Promise<void>): Promise<void> {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [join(root, "dist", "mcp.js")],
+    env: childEnv(),
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "azure-tts-test", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    await fn(client);
+  } finally {
+    await client.close();
+  }
+}
+
+type ToolCallResult = Awaited<ReturnType<Client["callTool"]>>;
+
+function textOf(result: ToolCallResult): string {
+  if (!("content" in result) || !Array.isArray(result.content)) {
+    throw new Error("tool result has no content");
+  }
+  const block = result.content.find((item) => item.type === "text");
+  if (block?.type !== "text") {
+    throw new Error("tool result has no text block");
+  }
+  return block.text;
+}
+
+describe("azure-tts MCP server", () => {
+  it("initializes with the azure-tts name", async () => {
+    await withClient(async (client) => {
+      expect(client.getServerVersion()?.name).toBe("azure-tts");
+    });
+  });
+
+  it("lists exactly six tools", async () => {
+    await withClient(async (client) => {
+      const result = await client.listTools();
+      expect(result.tools.map((tool) => tool.name).sort()).toEqual([
+        "tts_batch",
+        "tts_doctor",
+        "tts_list_voices",
+        "tts_speak",
+        "tts_synthesize",
+        "tts_synthesize_ssml",
+      ]);
+    });
+  });
+
+  it("lists the static voices offline", async () => {
+    await withClient(async (client) => {
+      const result = await client.callTool({ name: "tts_list_voices", arguments: {} });
+      const data = JSON.parse(textOf(result)) as {
+        source: string;
+        voices: Array<{ name: string }>;
+      };
+      expect(data.source).toBe("static");
+      const names = data.voices.map((voice) => voice.name);
+      expect(names).toContain("vi-VN-HoaiMyNeural");
+      expect(names).toContain("vi-VN-NamMinhNeural");
+    });
+  });
+
+  it("returns NO_CREDENTIALS from tts_speak", async () => {
+    await withClient(async (client) => {
+      const result = await client.callTool({
+        name: "tts_speak",
+        arguments: { text: "xin chào", voice: "vi-VN-HoaiMyNeural" },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("NO_CREDENTIALS");
+    });
+  });
+
+  it("reports doctor status offline", async () => {
+    await withClient(async (client) => {
+      const result = await client.callTool({ name: "tts_doctor", arguments: {} });
+      const data = JSON.parse(textOf(result)) as { credentials: boolean };
+      expect(data.credentials).toBe(false);
+    });
+  });
+});
