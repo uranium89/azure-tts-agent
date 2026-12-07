@@ -7,6 +7,7 @@ export {
 } from "./audio.js";
 export { loadConfig, redactSecret, resolveCredentials } from "./config.js";
 export { TtsError, type TtsErrorCode, type TtsErrorOptions } from "./errors.js";
+export { detectLanguage, planSegments, type Segment } from "./languages.js";
 export type {
   AudioFormatName,
   LanguageCode,
@@ -19,5 +20,13 @@ export type {
   VoicePair,
   WordBoundary,
 } from "./types.js";
+export {
+  filterVoices,
+  languageOfVoice,
+  STATIC_VOICES,
+  staticVoices,
+  type VoiceFilter,
+  voiceLocale,
+} from "./voices.js";
 
 export const VERSION = "0.1.0";
