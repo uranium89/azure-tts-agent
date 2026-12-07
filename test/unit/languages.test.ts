@@ -39,6 +39,14 @@ describe("planSegments", () => {
     expect(planSegments("Bất kỳ", "en")).toEqual([{ text: "Bất kỳ", language: "en" }]);
   });
 
+  it("treats newlines as segment boundaries", () => {
+    const segments = planSegments("Xin chào\nHello there");
+    expect(segments).toEqual([
+      { text: "Xin chào", language: "vi" },
+      { text: "Hello there", language: "en" },
+    ]);
+  });
+
   it("returns no segments for whitespace-only text", () => {
     expect(planSegments("   ")).toEqual([]);
   });

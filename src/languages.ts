@@ -12,11 +12,17 @@ export function detectLanguage(text: string): LanguageCode {
 }
 
 export function splitSentences(text: string): string[] {
-  if (typeof Intl.Segmenter === "function") {
-    const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-    return [...segmenter.segment(text)].map((part) => part.segment);
-  }
-  return text.match(/[^.!?…]+[.!?…]*/g) ?? [text];
+  return text.split(/\r?\n+/).flatMap((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      return [];
+    }
+    if (typeof Intl.Segmenter === "function") {
+      const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+      return [...segmenter.segment(trimmed)].map((part) => part.segment);
+    }
+    return trimmed.match(/[^.!?…]+[.!?…]*/g) ?? [trimmed];
+  });
 }
 
 export function planSegments(text: string, forced?: LanguageCode): Segment[] {
