@@ -46,7 +46,7 @@ English:
 npx azure-tts say --voice en-US-AvaNeural "Hello, this is a test."
 ```
 
-By default, each command writes an MP3 under `AZURE_TTS_OUTPUT_DIR`, or under
+By default, each command writes an audio file under `AZURE_TTS_OUTPUT_DIR`, or under
 `<os.tmpdir()>/azure-tts` when the variable is unset, and prints the file path.
 Add `--json` for the machine-readable envelope:
 
