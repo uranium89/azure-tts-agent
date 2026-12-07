@@ -5,7 +5,9 @@ export {
   FORMATS,
   parseFormat,
 } from "./audio.js";
+export { createAzureEngine, mapCancellation } from "./azure-engine.js";
 export { loadConfig, redactSecret, resolveCredentials } from "./config.js";
+export type { EngineRequest, EngineResult, SpeechEngine } from "./engine.js";
 export { TtsError, type TtsErrorCode, type TtsErrorOptions } from "./errors.js";
 export { detectLanguage, planSegments, type Segment } from "./languages.js";
 export {
