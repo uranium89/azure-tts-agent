@@ -216,7 +216,7 @@ export function registerTools(server: McpServer): void {
           filter.gender = args.gender;
         }
 
-        if (args.live === true || credentialsPresent()) {
+        if (args.live === true || (args.live !== false && credentialsPresent())) {
           try {
             const result = await createTts().listVoices(filter);
             return jsonContent({ source: "live", voices: result.voices });

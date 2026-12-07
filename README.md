@@ -19,7 +19,8 @@ SRT subtitles.
 ## Install
 
 ```bash
-npm install azure-tts-agent
+npm install azure-tts-agent       # library
+npm install -g azure-tts-agent    # CLI and MCP bins on PATH
 ```
 
 Set the credentials:
@@ -36,13 +37,13 @@ export AZURE_SPEECH_REGION=southeastasia
 Vietnamese:
 
 ```bash
-azure-tts say --voice vi-VN-HoaiMyNeural "Xin chào, hôm nay trời đẹp."
+npx azure-tts say --voice vi-VN-HoaiMyNeural "Xin chào, hôm nay trời đẹp."
 ```
 
 English:
 
 ```bash
-azure-tts say --voice en-US-AvaNeural "Hello, this is a test."
+npx azure-tts say --voice en-US-AvaNeural "Hello, this is a test."
 ```
 
 By default, each command writes an MP3 under `AZURE_TTS_OUTPUT_DIR`, or under
@@ -79,7 +80,7 @@ Vietnamese written without diacritics.
 ## Mixed Vietnamese and English
 
 ```bash
-azure-tts say \
+npx azure-tts say \
   --voice-vi vi-VN-HoaiMyNeural \
   --voice-en en-US-AvaNeural \
   --srt \
