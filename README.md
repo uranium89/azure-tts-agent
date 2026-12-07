@@ -153,6 +153,25 @@ error. `doctor` exits `0` even when credentials are absent.
 The package ships two bins. Point MCP clients at `azure-tts-mcp`, or use the CLI
 form with `azure-tts mcp`.
 
+Until the npm publish, install from GitHub (see Install) and point the client at
+the bin on `PATH`:
+
+```json
+{
+  "mcpServers": {
+    "azure-tts": {
+      "command": "azure-tts-mcp",
+      "env": {
+        "AZURE_SPEECH_KEY": "your-key",
+        "AZURE_SPEECH_REGION": "southeastasia"
+      }
+    }
+  }
+}
+```
+
+After the publish, this `npx` form works without a global install:
+
 Claude Code and Cursor use a JSON server map:
 
 ```json
