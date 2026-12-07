@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+.audit/
+*.mp3
+*.mp3-hq
+*.wav
+*.srt
+*.tgz
+.DS_Store
