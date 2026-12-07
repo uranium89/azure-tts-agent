@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCli } from "./helpers.js";
 
@@ -60,6 +63,30 @@ describe("azure-tts CLI", () => {
       "hi",
     ]);
     expect(result.code).toBe(2);
+  });
+
+  it("reports sanitized batch id collisions with a false envelope", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "azure-tts-batch-"));
+    const manifest = join(dir, "manifest.jsonl");
+    await writeFile(
+      manifest,
+      [
+        '{"id":"a/b","text":"hi","voice":"en-US-AvaNeural"}',
+        '{"id":"a-b","text":"there","voice":"en-US-AvaNeural"}',
+      ].join("\n"),
+    );
+    try {
+      const result = await runCli(["batch", manifest, "--json"]);
+      expect(result.code).toBe(1);
+      const envelope = JSON.parse(result.stdout) as Envelope<{
+        items: Array<{ ok: boolean }>;
+      }>;
+      expect(envelope.ok).toBe(false);
+      expect(envelope.data.items.every((item) => !item.ok)).toBe(true);
+      expect(result.stdout).toContain("collide after filename sanitization");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("reports doctor status without echoing the key", async () => {

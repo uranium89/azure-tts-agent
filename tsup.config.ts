@@ -12,7 +12,7 @@ export default defineConfig([
     splitting: false,
   },
   {
-    entry: { cli: "src/cli.ts", mcp: "src/mcp.ts" },
+    entry: { cli: "src/cli.ts", mcp: "src/mcp.ts", "mcp-bin": "src/mcp-bin.ts" },
     format: ["esm"],
     dts: true,
     banner: { js: "#!/usr/bin/env node" },

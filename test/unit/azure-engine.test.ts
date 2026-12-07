@@ -43,7 +43,7 @@ class FakeSynthesizer implements AzureSynthesizer {
   static instances: FakeSynthesizer[] = [];
   static cancelPlan: AzureCancellationEvent | undefined;
   static rejectPlan: string | undefined;
-  static voices: FakeVoice[] = [];
+  static voices: FakeVoice[] | undefined = [];
   static audio = Buffer.from("audio");
 
   wordBoundary: ((sender: unknown, event: AzureWordBoundaryEvent) => void) | undefined;
@@ -76,7 +76,7 @@ class FakeSynthesizer implements AzureSynthesizer {
     this.synthesizeCompleted?.({}, { result: { audioData: FakeSynthesizer.audio } });
   }
 
-  async getVoicesAsync(): Promise<{ voices: FakeVoice[] }> {
+  async getVoicesAsync(): Promise<{ voices?: FakeVoice[] | undefined }> {
     return { voices: FakeSynthesizer.voices };
   }
 
@@ -94,6 +94,9 @@ const sdk: AzureSdk = {
     Riff24Khz16BitMonoPcm: 12,
   },
   CancellationReason: { Error: "Error" },
+  CancellationDetails: {
+    fromResult: () => ({ ErrorCode: 1, errorDetails: "bad key" }),
+  },
 };
 
 const request = {
@@ -213,6 +216,14 @@ describe("createAzureEngine.listVoices", () => {
     const engine = createAzureEngine({ key: "secret", region: "southeastasia" }, sdk);
     const voices = await engine.listVoices();
     expect(voices.map((voice) => voice.gender)).toEqual(["Male", "Female"]);
+  });
+
+  it("maps a canceled voices result to AUTH", async () => {
+    FakeSynthesizer.voices = undefined;
+    const engine = createAzureEngine({ key: "secret", region: "southeastasia" }, sdk);
+    const error = await failure(engine.listVoices());
+    expect(error.code).toBe("AUTH");
+    expect(error.message).toContain("bad key");
   });
 });
 

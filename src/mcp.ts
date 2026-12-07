@@ -1,13 +1,12 @@
-import { realpathSync } from "node:fs";
 import {
   createServer as createHttpServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { TtsError } from "./errors.js";
 import { VERSION } from "./index.js";
 import { registerTools, SERVER_INSTRUCTIONS } from "./mcp/tools.js";
 
@@ -75,7 +74,39 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+export function isLoopbackHost(host: string): boolean {
+  return host === "127.0.0.1" || host === "::1" || host === "localhost";
+}
+
+export function httpSecurity(
+  host: string,
+  port: number,
+): { allowedHosts?: string[]; allowedOrigins?: string[] } {
+  if (!isLoopbackHost(host)) {
+    return {};
+  }
+  const hosts = [`${host}:${port}`, `localhost:${port}`];
+  if (host === "127.0.0.1") {
+    hosts.push(`[::1]:${port}`);
+  }
+  return {
+    allowedHosts: [...new Set(hosts)],
+    allowedOrigins: [...new Set(hosts)].map((value) => `http://${value}`),
+  };
+}
+
+export function isAuthorized(req: IncomingMessage, token: string | undefined): boolean {
+  if (!token) {
+    return true;
+  }
+  return req.headers.authorization === `Bearer ${token}`;
+}
+
+async function handleHttpRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  security: { allowedHosts?: string[]; allowedOrigins?: string[] },
+): Promise<void> {
   const path = (req.url ?? "").split("?")[0];
   if (req.method !== "POST" || path !== "/mcp") {
     res.setHeader("allow", "POST");
@@ -100,7 +131,10 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Pro
   }
 
   const server = createServer();
-  const transport = new StreamableHTTPServerTransport({});
+  const transport = new StreamableHTTPServerTransport({
+    ...security,
+    enableDnsRebindingProtection: security.allowedHosts !== undefined,
+  });
   res.once("close", () => {
     void transport.close().catch(() => undefined);
     void server.close().catch(() => undefined);
@@ -113,8 +147,30 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Pro
 async function startHttpServer(options: { host?: string; port?: number }): Promise<void> {
   const host = options.host ?? "127.0.0.1";
   const port = options.port ?? 8787;
+  const token = process.env.AZURE_TTS_HTTP_TOKEN?.trim() || undefined;
+
+  if (!isLoopbackHost(host) && !token) {
+    throw new TtsError(
+      "INVALID_INPUT",
+      "HTTP mode on a non-loopback host requires AZURE_TTS_HTTP_TOKEN. " +
+        "Set a bearer token or bind to 127.0.0.1.",
+    );
+  }
+  if (!isLoopbackHost(host)) {
+    console.error(
+      "azure-tts: HTTP mode is exposed beyond loopback; every request needs the bearer token.",
+    );
+  }
+
+  const security = httpSecurity(host, port);
   const httpServer = createHttpServer((req, res) => {
-    void handleHttpRequest(req, res).catch((error: unknown) => {
+    if (!isAuthorized(req, token)) {
+      sendJson(res, 401, {
+        error: "Unauthorized. Send Authorization: Bearer <AZURE_TTS_HTTP_TOKEN>.",
+      });
+      return;
+    }
+    void handleHttpRequest(req, res, security).catch((error: unknown) => {
       if (res.headersSent) {
         res.destroy();
         return;
@@ -143,27 +199,4 @@ export async function startMcpServer(
   const server = createServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
-}
-
-function isMainModule(): boolean {
-  const entry = process.argv[1];
-  if (!entry) {
-    return false;
-  }
-  try {
-    const invoked = realpathSync(entry);
-    const self = realpathSync(fileURLToPath(import.meta.url));
-    return process.platform === "win32"
-      ? invoked.toLowerCase() === self.toLowerCase()
-      : invoked === self;
-  } catch {
-    return false;
-  }
-}
-
-if (isMainModule()) {
-  startMcpServer().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  });
 }

@@ -175,7 +175,10 @@ AZURE_SPEECH_REGION = "southeastasia"
 ```
 
 For a local HTTP server, run `azure-tts mcp --http --port 8787`. The server
-accepts `POST /mcp` and returns 405 for every other method or path.
+accepts `POST /mcp`, returns 405 for every other method or path, and enables
+DNS-rebinding protection on loopback. It binds to `127.0.0.1` by default. A
+non-loopback host such as `0.0.0.0` requires `AZURE_TTS_HTTP_TOKEN`; send
+`Authorization: Bearer <token>` with every request.
 
 ### Tools
 
@@ -200,6 +203,7 @@ is 5 MB or smaller. Larger clips return the path and a note.
 | `AZURE_SPEECH_ENDPOINT` | full endpoint URL, overrides the region |
 | `AZURE_TTS_OUTPUT_DIR` | output directory |
 | `AZURE_TTS_FORMAT` | default format name |
+| `AZURE_TTS_HTTP_TOKEN` | bearer token required by `mcp --http`; required on non-loopback hosts |
 
 Precedence is CLI flag, then environment, then built-in default. A bare host in
 `AZURE_SPEECH_ENDPOINT` is invalid. Use a URL.
@@ -239,6 +243,10 @@ and `doctor` keep working.
 - Playback needs a local player: `ffplay`, `mpv`, `paplay`, or `aplay` on Linux,
   `afplay` on macOS, PowerShell on Windows. CI has none, so playback is best
   effort.
+- The MCP server runs with your user permissions. Any connected client can ask
+  it to write audio and SRT files, so run it as a user that can only reach the
+  directories you intend. HTTP mode is loopback-only by default; non-loopback
+  binds require `AZURE_TTS_HTTP_TOKEN`.
 - A full endpoint URL maps to `SpeechConfig.fromEndpoint`. A bare host is
   rejected with a hint to use a URL.
 

@@ -5,6 +5,7 @@ import { FORMATS, parseFormat } from "./audio.js";
 import { loadConfig } from "./config.js";
 import { TtsError } from "./errors.js";
 import { VERSION } from "./index.js";
+import { collidingIds, safeId, srtPathFor } from "./paths.js";
 import { playFile } from "./playback.js";
 import { createTts } from "./synth.js";
 import type {
@@ -76,11 +77,6 @@ function flagsOf(options: OptionValues): CliFlags {
 
 function printJson(value: unknown): void {
   console.log(JSON.stringify(value));
-}
-
-function srtPathFor(filePath: string): string {
-  const match = /\.[^./\\]+$/.exec(filePath);
-  return match ? `${filePath.slice(0, match.index)}.srt` : `${filePath}.srt`;
 }
 
 function rateValue(value: string): string | number {
@@ -386,11 +382,6 @@ function parseBatchItem(value: unknown, index: number): BatchItem {
   return item;
 }
 
-function safeId(id: string): string {
-  const safe = id.replace(/[^A-Za-z0-9._-]/g, "-");
-  return safe && safe !== "." && safe !== ".." ? safe : "item";
-}
-
 async function runBatch(manifest: string, flags: CliFlags): Promise<void> {
   await guard(Boolean(flags.json), async () => {
     const concurrency = flags.concurrency === undefined ? 1 : Number(flags.concurrency);
@@ -432,6 +423,15 @@ async function runBatch(manifest: string, flags: CliFlags): Promise<void> {
     for (const item of items) {
       if (!item.error && (counts.get(item.id) ?? 0) > 1) {
         item.error = new TtsError("INVALID_INPUT", `Duplicate batch id "${item.id}".`);
+      }
+    }
+
+    for (const [safe, group] of collidingIds(items.filter((item) => !item.error))) {
+      for (const item of group) {
+        item.error = new TtsError(
+          "INVALID_INPUT",
+          `Batch ids collide after filename sanitization: "${safe}".`,
+        );
       }
     }
 
@@ -517,7 +517,7 @@ async function runBatch(manifest: string, flags: CliFlags): Promise<void> {
 
     const failed = results.some((result) => !result.ok);
     if (flags.json) {
-      printJson({ ok: true, data: { items: results } });
+      printJson({ ok: !failed, data: { items: results } });
     } else {
       for (const result of results) {
         if (result.ok) {

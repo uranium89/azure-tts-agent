@@ -97,7 +97,8 @@ src/
   audio.ts        format table, WAV concat, duration
   playback.ts     player discovery and spawn
   cli.ts          commander entry (bin azure-tts)
-  mcp.ts          MCP entry (bin azure-tts-mcp)
+  mcp.ts          MCP server factory and transports
+  mcp-bin.ts      azure-tts-mcp bin
   mcp/tools.ts    tool schemas and handlers
 test/
   unit/…          pure logic
@@ -304,8 +305,9 @@ curated catalog with `"source": "static"`. `--live` forces the network call.
 ## MCP server
 
 Transport: stdio by default. `--http` serves Streamable HTTP at `/mcp`
-(stateless, localhost by default). Server `instructions` list the curated
-voices and explain `voices` for mixed text.
+(stateless, localhost by default, DNS-rebinding protection on loopback; a
+non-loopback host requires `AZURE_TTS_HTTP_TOKEN`). Server `instructions` list
+the curated voices and explain `voices` for mixed text.
 
 | Tool | Purpose | Key inputs | Returns |
 | --- | --- | --- | --- |
@@ -352,6 +354,7 @@ CLI flag > environment > built-in default. No config file in v1.
 | `AZURE_SPEECH_ENDPOINT` | full custom endpoint URL; overrides region |
 | `AZURE_TTS_OUTPUT_DIR` | output directory |
 | `AZURE_TTS_FORMAT` | default format name |
+| `AZURE_TTS_HTTP_TOKEN` | bearer token for non-loopback HTTP mode |
 
 `doctor` reports presence as booleans and never echoes values. A full endpoint
 URL maps to `SpeechConfig.fromEndpoint`; a bare host is an `INVALID_INPUT`

@@ -1,12 +1,13 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { concatAudio, estimateDurationMs, FORMATS, parseFormat } from "./audio.js";
 import { createAzureEngine } from "./azure-engine.js";
 import { loadConfig, resolveCredentials } from "./config.js";
 import type { SpeechEngine } from "./engine.js";
 import { TtsError } from "./errors.js";
 import { planSegments, splitSentences } from "./languages.js";
+import { srtPathFor } from "./paths.js";
 import { playFile } from "./playback.js";
 import { buildSsml } from "./ssml.js";
 import { boundariesToSrt } from "./subtitles.js";
@@ -229,11 +230,6 @@ async function writeOutput(filePath: string, data: Buffer | string): Promise<voi
     await rm(temp, { force: true }).catch(() => undefined);
     throw new TtsError("IO", `Failed to write ${filePath}: ${errorMessage(error)}`);
   }
-}
-
-function srtPathFor(filePath: string): string {
-  const extension = extname(filePath);
-  return `${extension ? filePath.slice(0, -extension.length) : filePath}.srt`;
 }
 
 function outputPathFor(

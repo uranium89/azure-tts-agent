@@ -42,7 +42,7 @@ export interface AzureSynthesizer {
   canceled?: ((sender: unknown, event: AzureCancellationEvent) => void) | undefined;
   SynthesisCanceled?: ((sender: unknown, event: AzureCancellationEvent) => void) | undefined;
   speakSsmlAsync(ssml: string): undefined | Promise<AzureSynthesisResultLike>;
-  getVoicesAsync(): Promise<{ voices: AzureVoice[] }>;
+  getVoicesAsync(): Promise<{ voices?: AzureVoice[] | undefined }>;
   close(): void;
 }
 
@@ -364,6 +364,18 @@ export function createAzureEngine(creds: AzureCredentials, sdk?: AzureSdk): Spee
       const synthesizer = new azure.SpeechSynthesizer(config);
       try {
         const result = await synthesizer.getVoicesAsync();
+        if (!result.voices) {
+          const details = azure.CancellationDetails?.fromResult(result);
+          const mapped = classifyCancellation(details?.ErrorCode);
+          throw new TtsError(
+            mapped.code,
+            `Failed to list Azure voices: ${redactSecret(
+              details?.errorDetails ?? "request canceled",
+              creds.key,
+            )}`,
+            { retryable: mapped.retryable },
+          );
+        }
         return result.voices.map(toVoiceInfo);
       } catch (error) {
         if (error instanceof TtsError) {

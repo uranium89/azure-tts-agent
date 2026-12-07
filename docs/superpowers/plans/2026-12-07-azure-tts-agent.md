@@ -14,7 +14,7 @@
 
 - Node.js `>=22.12.0`. CI matrix: 22 and 24.
 - Package name `azure-tts-agent`, version `0.1.0`, license MIT, ESM + CJS for the library, ESM for bins.
-- Bins: `azure-tts` → `dist/cli.js`, `azure-tts-mcp` → `dist/mcp.js`.
+- Bins: `azure-tts` → `dist/cli.js`, `azure-tts-mcp` → `dist/mcp-bin.js`.
 - No default voice. A synthesis names `voice`, or `voices: { vi, en }`, or `ssml`, never more than one.
 - Formats: `mp3` (`audio-24khz-48kbitrate-mono-mp3`), `mp3-hq` (`audio-24khz-96kbitrate-mono-mp3`), `wav` (`riff-24khz-16bit-mono-pcm`). No Opus or WebM.
 - Env: `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `AZURE_SPEECH_ENDPOINT`, `AZURE_TTS_OUTPUT_DIR`, `AZURE_TTS_FORMAT`.
@@ -56,7 +56,7 @@
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22.12.0" },
-  "bin": { "azure-tts": "./dist/cli.js", "azure-tts-mcp": "./dist/mcp.js" },
+  "bin": { "azure-tts": "./dist/cli.js", "azure-tts-mcp": "./dist/mcp-bin.js" },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -94,7 +94,7 @@
 
 `tsconfig.json`: `target`/`lib` ES2023, `module` NodeNext, `moduleResolution` NodeNext, `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `resolveJsonModule`, `declaration`, `skipLibCheck`, `types: ["node"]`, include `src`, `test`, `*.ts`.
 
-`tsup.config.ts`: export an array of two configs. First: entry `{ index: "src/index.ts" }`, formats `["esm","cjs"]`, `dts: true`. Second: entry `{ cli: "src/cli.ts", mcp: "src/mcp.ts" }`, format `["esm"]`, `dts: true`, `banner: { js: "#!/usr/bin/env node" }`. Both: `platform: "node"`, `target: "node22"`, `sourcemap: true`, `clean: false`, `splitting: false`.
+`tsup.config.ts`: export an array of two configs. First: entry `{ index: "src/index.ts" }`, formats `["esm","cjs"]`, `dts: true`. Second: entry `{ cli: "src/cli.ts", mcp: "src/mcp.ts", "mcp-bin": "src/mcp-bin.ts" }`, format `["esm"]`, `dts: true`, `banner: { js: "#!/usr/bin/env node" }`. Both: `platform: "node"`, `target: "node22"`, `sourcemap: true`, `clean: false`, `splitting: false`.
 
 `vitest.config.ts`: `test: { environment: "node", include: ["test/**/*.test.ts"], testTimeout: 20000 }`.
 
@@ -476,22 +476,23 @@ git commit -m "feat: add azure-tts CLI"
 ### Task 8: MCP server
 
 **Files:**
-- Create: `src/mcp.ts`, `src/mcp/tools.ts`
+- Create: `src/mcp.ts`, `src/mcp-bin.ts`, `src/mcp/tools.ts`
 - Test: `test/e2e/mcp.test.ts`
 - Modify: `src/index.ts` only if needed
 
 **Interfaces:**
 - Consumes: `createTts`, `staticVoices`, `TtsError`, `SynthesizeOptions`, `VoiceInfo`.
-- Produces: `startMcpServer(opts?: { http?: boolean; host?: string; port?: number }): Promise<void>`; `dist/mcp.js`; six tools listed in Global Constraints.
+- Produces: `startMcpServer(opts?: { http?: boolean; host?: string; port?: number }): Promise<void>`; `dist/mcp.js` and `dist/mcp-bin.js`; six tools listed in Global Constraints.
 
 - [ ] **Step 1: Write the failing e2e test**
 
-Spawn `node dist/mcp.js` through `StdioClientTransport` with credentials blanked. Assert:
+Spawn `node dist/mcp-bin.js` through `StdioClientTransport` with credentials blanked. Assert:
 - `initialize` succeeds and server name is `azure-tts`
 - `listTools()` returns exactly the six names
 - `tts_list_voices` returns `source: "static"` and the two vi voices
 - `tts_speak` with `{ text: "xin chào", voice: "vi-VN-HoaiMyNeural" }` returns `isError: true` and text containing `NO_CREDENTIALS`
 - `tts_doctor` returns JSON with `credentials: false`
+- `node dist/cli.js mcp` answers exactly one `initialize` response
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -499,7 +500,7 @@ Run: `npx vitest run test/e2e/mcp.test.ts`
 
 - [ ] **Step 3: Implement**
 
-`mcp.ts` exports `createServer()`, `startMcpServer()`, and a main guard that starts stdio when executed directly. HTTP mode uses `node:http`, accepts only `POST /mcp`, creates a fresh `McpServer` plus stateless `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })` per request, and returns 405 otherwise. Log the listen URL to stderr.
+`mcp.ts` exports `createServer()` and `startMcpServer()` with no auto-start. `mcp-bin.ts` calls `startMcpServer()` so the bin starts exactly once. HTTP mode uses `node:http`, accepts only `POST /mcp`, creates a fresh `McpServer` plus stateless `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })` per request, and returns 405 otherwise. Log the listen URL to stderr.
 
 `mcp/tools.ts` registers tools with zod raw shapes. Every handler wraps its body in try/catch and returns `{ isError: true, content: [{ type: "text", text: JSON.stringify({ code, message }) }] }`. `tts_speak` and `tts_synthesize` map options, set `inline` true only for `tts_speak`, and append an `{ type: "audio", data, mimeType }` block when the audio is ≤ 5 MB. The text block always includes the file path and metadata. `tts_list_voices` tries live only when credentials exist and `live !== false`; otherwise returns the static catalog with `source: "static"`. `tts_batch` caps items at 50, rejects duplicate ids, and returns per-item results. `tts_doctor` never echoes secret values.
 
@@ -507,7 +508,7 @@ Server instructions mention the six curated voices and that `voices: {vi, en}` e
 
 - [ ] **Step 4: Verify**
 
-Run `npm test`; all pass. Then run `printf '' | node dist/mcp.js` and confirm it starts without crashing (Ctrl-C is fine).
+Run `npm test`; all pass. Then run `printf '' | node dist/mcp-bin.js` and confirm it starts without crashing (Ctrl-C is fine).
 
 - [ ] **Step 5: Commit**
 

@@ -27,7 +27,7 @@
   },
   "bin": {
     "azure-tts": "./dist/cli.js",
-    "azure-tts-mcp": "./dist/mcp.js"
+    "azure-tts-mcp": "./dist/mcp-bin.js"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -26,7 +27,7 @@ function childEnv(): Record<string, string> {
 async function withClient(fn: (client: Client) => Promise<void>): Promise<void> {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [join(root, "dist", "mcp.js")],
+    args: [join(root, "dist", "mcp-bin.js")],
     env: childEnv(),
     stderr: "pipe",
   });
@@ -42,7 +43,7 @@ async function withClient(fn: (client: Client) => Promise<void>): Promise<void> 
 async function withSymlinkedBin(fn: (client: Client) => Promise<void>): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), "azure-tts-bin-"));
   const link = join(dir, "azure-tts-mcp");
-  await symlink(join(root, "dist", "mcp.js"), link);
+  await symlink(join(root, "dist", "mcp-bin.js"), link);
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [link],
@@ -70,6 +71,55 @@ function textOf(result: ToolCallResult): string {
     throw new Error("tool result has no text block");
   }
   return block.text;
+}
+
+function countInitializeResponses(command: string, args: string[]): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      env: childEnv(),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let settled = false;
+    const finish = (): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      child.kill();
+      const count = stdout.split(/\r?\n/).filter((line) => line.includes('"id":1')).length;
+      resolve(count);
+    };
+    const timer = setTimeout(finish, 1500);
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on("data", () => undefined);
+    child.once("error", (error) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once("exit", finish);
+    child.stdin.write(
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "azure-tts-test", version: "0.0.0" },
+        },
+      })}\n`,
+    );
+    child.stdin.end();
+  });
 }
 
 describe("azure-tts MCP server", () => {
@@ -129,10 +179,34 @@ describe("azure-tts MCP server", () => {
     });
   });
 
+  it("rejects batch ids that collide after sanitization", async () => {
+    await withClient(async (client) => {
+      const result = await client.callTool({
+        name: "tts_batch",
+        arguments: {
+          items: [
+            { id: "a/b", text: "hi", voice: "en-US-AvaNeural" },
+            { id: "a-b", text: "there", voice: "en-US-AvaNeural" },
+          ],
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("collide after filename sanitization");
+    });
+  });
+
   it("starts when invoked through a symlinked bin", async () => {
     await withSymlinkedBin(async (client) => {
       expect(client.getServerVersion()?.name).toBe("azure-tts");
     });
+  });
+
+  it("answers once when started through the CLI mcp command", async () => {
+    const responses = await countInitializeResponses(process.execPath, [
+      join(root, "dist", "cli.js"),
+      "mcp",
+    ]);
+    expect(responses).toBe(1);
   });
 
   it("reports doctor status offline", async () => {

@@ -74,6 +74,7 @@ AZURE_SPEECH_REGION
 AZURE_SPEECH_ENDPOINT
 AZURE_TTS_OUTPUT_DIR
 AZURE_TTS_FORMAT
+AZURE_TTS_HTTP_TOKEN
 ```
 
 Never print, log, or return the subscription key. `doctor` reports booleans
@@ -93,7 +94,8 @@ src/subtitles.ts    word boundaries to SRT
 src/audio.ts        formats, WAV concat, duration
 src/playback.ts     player discovery
 src/cli.ts          azure-tts bin
-src/mcp.ts          azure-tts-mcp bin
+src/mcp.ts          MCP server factory and transports
+src/mcp-bin.ts      azure-tts-mcp bin
 src/mcp/tools.ts    MCP tool schemas and handlers
 test/unit           pure logic
 test/e2e            CLI and MCP against dist/

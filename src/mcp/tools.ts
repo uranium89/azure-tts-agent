@@ -5,6 +5,7 @@ import { z } from "zod";
 import { FORMATS } from "../audio.js";
 import { loadConfig } from "../config.js";
 import { TtsError } from "../errors.js";
+import { safeId } from "../paths.js";
 import { createTts } from "../synth.js";
 import type { SynthesizeOptions, SynthesizeResult } from "../types.js";
 import { staticVoices } from "../voices.js";
@@ -130,11 +131,6 @@ function synthesisOptions(args: {
 function credentialsPresent(): boolean {
   const config = loadConfig(process.env);
   return Boolean(config.key && (config.region || config.endpoint));
-}
-
-function safeId(id: string): string {
-  const safe = id.replace(/[^A-Za-z0-9._-]/g, "-");
-  return safe && safe !== "." && safe !== ".." ? safe : "item";
 }
 
 export function registerTools(server: McpServer): void {
@@ -283,11 +279,20 @@ export function registerTools(server: McpServer): void {
     async (args) => {
       try {
         const seen = new Set<string>();
+        const targets = new Set<string>();
         for (const item of args.items) {
           if (seen.has(item.id)) {
             throw new TtsError("INVALID_INPUT", `Duplicate batch id "${item.id}".`);
           }
           seen.add(item.id);
+          const target = safeId(item.id);
+          if (targets.has(target)) {
+            throw new TtsError(
+              "INVALID_INPUT",
+              `Batch ids collide after filename sanitization: "${target}".`,
+            );
+          }
+          targets.add(target);
         }
 
         const config = loadConfig(process.env);
